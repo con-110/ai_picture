@@ -1,0 +1,217 @@
+# API平台模块 - 项目概述
+
+## 项目简介
+
+这是一个基于Flask的AI API中转平台，为用户提供统一的接口来调用多个AI服务提供商的生成服务。平台集成了Flux-Kontext（图像生成）、MidJourney（图像/视频生成）、Veo3（视频生成）等主流AI服务，支持完整的用户管理、API密钥管理、配额控制和商业化功能。
+
+## 核心功能
+
+### 🔐 用户管理系统
+- **用户注册与登录**: 支持邮箱注册，密码哈希存储
+- **身份验证**: 基于Token的用户认证机制
+- **权限控制**: 多层级权限验证，确保接口安全
+
+### 🔑 API密钥管理
+- **密钥发放**: 支持邮箱验证和邀请码机制
+- **充值系统**: 通过卡号密码验证进行账户充值
+- **配额控制**: 奖励配额优先，预付费配额补充的双重配额机制
+- **密钥状态管理**: 实时监控密钥状态和有效期
+
+### 🤖 AI服务集成
+- **Flux-Kontext**: 文本到图像生成（Pro/Max模型）
+- **MidJourney**: 图像生成和视频生成服务
+- **Veo3**: 高质量视频生成（Fast/Quality模式）
+- **统一调用接口**: 标准化的API调用格式
+
+### 📊 数据管理
+- **调用记录**: 完整的API调用日志和统计
+- **用户活动**: 用户行为追踪和分析
+- **结果查询**: 异步任务结果获取机制
+
+## 项目架构
+
+### 技术栈
+- **后端框架**: Flask
+- **数据库**: MySQL + SQLAlchemy ORM
+- **加密**: AES-256-GCM
+- **认证**: Token-based认证
+- **环境管理**: python-dotenv
+
+### 新版控制层架构
+
+项目采用分层架构设计，新增了统一控制层文件：
+
+```
+控制层架构:
+├── all_control.py          # 🆕 统一控制层入口
+│   ├── 集成内部管理接口
+│   └── 集成外部开放接口
+├── api_use_control.py      # 内部管理控制层
+│   ├── 用户注册登录
+│   ├── API密钥发放
+│   ├── 充值管理
+│   ├── AI服务调用（需登录）
+│   └── 结果查询（需登录）
+└── open_api.py            # 外部开放控制层
+    ├── AI服务调用（仅需API Key）
+    └── 结果查询（仅需API Key）
+```
+
+### 服务层模块
+
+```
+服务层架构:
+├── auth_service.py         # 用户认证服务
+├── api_key_services.py     # API密钥管理服务
+├── ai_model_services.py    # AI模型调用服务
+├── utility_services.py     # 工具类服务
+├── api_use_service.py      # 🆕 服务层统一导出
+└── center.py              # 第三方API调用中心
+```
+
+### 数据层模块
+
+```
+数据层架构:
+├── api_use_data.py         # 数据模型定义
+├── crypto_utils.py         # 加密工具类
+└── model_center.py         # 模型调用中心
+```
+
+## 接口分类
+
+### 内部管理接口 (api_use_control.py)
+
+**用户管理**
+- `POST /register` - 用户注册
+- `POST /login_our` - 用户登录
+
+**API密钥管理**
+- `POST /issue_api_key` - 发放API密钥
+- `POST /recharge` - 账户充值
+- `POST /generate_invite_code` - 生成邀请码
+
+**AI服务调用**（需要登录Token + API Key）
+- `POST /api_call` - 通用AI服务调用
+- `POST /flux_kontext_api_call` - Flux-Kontext专用调用
+- `POST /Mid_journey_api_call` - MidJourney专用调用
+- `POST /veo3_api_call` - Veo3专用调用
+
+**结果查询**（需要登录Token）
+- `GET /flux_kontext` - 获取Flux-Kontext结果
+- `GET /veo3` - 获取Veo3结果
+- `GET /mid_jouney` - 获取MidJourney结果
+
+**统计功能**
+- `GET /global_active_time` - 全站活跃时间统计
+
+### 外部开放接口 (open_api.py)
+
+**AI服务调用**（仅需API Key）
+- `POST /open_api/flux_kontext_api_call` - Flux-Kontext调用
+- `POST /open_api/Mid_journey_api_call` - MidJourney调用
+- `POST /open_api/veo3_api_call` - Veo3调用
+
+**结果查询**（仅需API Key）
+- `GET /open_api/flux_kontext` - 获取Flux-Kontext结果
+- `GET /open_api/veo3` - 获取Veo3结果
+- `GET /open_api/mid_jouney` - 获取MidJourney结果
+
+## 使用流程
+
+### 管理员使用流程
+1. **用户注册** → 提供用户信息，获取用户ID
+2. **用户登录** → 获取登录Token
+3. **发放API密钥** → 通过邮箱验证或邀请码发放
+4. **充值管理** → 通过卡号密码为用户充值
+5. **服务调用** → 使用Token + API Key调用AI服务
+6. **结果获取** → 通过任务ID查询生成结果
+
+### 外部用户使用流程
+1. **获取API密钥** → 通过管理员获得API Key
+2. **服务调用** → 直接使用API Key调用开放接口
+3. **结果获取** → 通过任务ID查询生成结果
+
+## 安全特性
+
+### 🔒 数据安全
+- **AES-256-GCM加密**: API密钥和敏感数据加密存储
+- **密码哈希**: 使用Werkzeug进行密码哈希
+- **Token验证**: 基于时间戳的Token过期机制
+
+### 🛡️ 访问控制
+- **多层权限验证**: Origin头部验证 + Token验证 + API Key验证
+- **状态检查**: 用户状态、API密钥状态实时验证
+- **配额限制**: 防止恶意调用和资源滥用
+
+### 📝 审计日志
+- **完整调用记录**: 记录所有API调用详情
+- **用户活动追踪**: 追踪用户行为和操作历史
+- **错误日志**: 详细的错误信息和异常处理
+
+## 配额机制
+
+### 双重配额系统
+1. **奖励配额**: 免费调用次数，优先消费
+2. **预付费配额**: 充值余额，按实际消费扣除
+
+### 消费优先级
+```
+奖励配额 > 预付费配额
+```
+
+### 价格体系
+- **Flux-Kontext**: Pro ($0.18), Max ($0.35)
+- **MidJourney**: Image ($0.24), Video ($0.7)
+- **Veo3**: Fast ($2.25), Quality ($12)
+
+## 部署说明
+
+### 环境配置
+```env
+# 数据库配置
+MYSQL_HOST=localhost
+MYSQL_USER=root
+MYSQL_PASSWORD=3210813646Tt
+MYSQL_DATABASE=api
+
+# 加密密钥
+AES_256_KEY=your-32-byte-secret-key
+
+# 第三方API密钥
+flux_kontext_key=sk-xxx
+mid_journey_key=RP_xxx
+veo3_key=xxx
+
+# 权限验证
+Staff_type=encrypted_staff_identifier
+user_type=external_user_identifier
+```
+
+### 启动方式
+```python
+# 开发环境
+app.run(host='0.0.0.0', port=5000, ssl_context='adhoc')
+
+# 生产环境
+app.run(host='0.0.0.0', port=443, ssl_context=('cert.pem', 'key.pem'))
+```
+
+## 扩展性
+
+### 🔧 模块化设计
+- **服务层分离**: 业务逻辑与控制层解耦
+- **统一接口**: 标准化的服务调用格式
+- **插件化架构**: 易于添加新的AI服务提供商
+
+### 📈 可扩展功能
+- **新AI服务集成**: 通过center.py添加新的API调用
+- **用户等级系统**: 基于消费金额的用户分级
+- **批量调用支持**: 支持批量任务提交和处理
+- **Webhook回调**: 异步结果通知机制
+- **API使用统计**: 详细的使用情况分析
+
+## 总结
+
+这个API平台模块是一个功能完整、架构清晰的AI服务中转平台。通过新的统一控制层设计，实现了内部管理和外部开放接口的有机整合，为不同类型的用户提供了灵活的访问方式。平台具备完善的安全机制、配额控制和扩展能力，能够满足商业化运营的各种需求。
+        

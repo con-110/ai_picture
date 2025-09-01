@@ -1,0 +1,166 @@
+-- 用户个人信息表
+CREATE TABLE users (
+    user_unique_id VARCHAR(100) PRIMARY KEY COMMENT '用户唯一id（主键）',
+    nickname VARCHAR(50) NOT NULL COMMENT '用户昵称',
+    email VARCHAR(100) UNIQUE NOT NULL COMMENT '邮箱',
+    password_hash VARCHAR(255) NOT NULL COMMENT '密码哈希',
+    phone_number VARCHAR(20) COMMENT '手机号',
+    real_name VARCHAR(100) COMMENT '真名',
+    registered_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '注册时间',
+    last_login_at DATETIME COMMENT '最后登录时间',
+    transaction_count INT DEFAULT 0 COMMENT '总消费次数',
+    total_amount DECIMAL(12, 2) DEFAULT 0 COMMENT '总交易金额',
+    user_status ENUM('active', 'deactivating', 'banned') NOT NULL DEFAULT 'active' COMMENT '用户状态（active=正常, deactivating=注销中, banned=被封禁）',
+    total_use_num INT DEFAULT 0 COMMENT '调用次数',
+    amount DECIMAL(12, 2) DEFAULT 0 COMMENT '用户当前余额',
+    INDEX idx_email (email),
+    INDEX idx_user_status (user_status)
+) ENGINE=InnoDB COMMENT='用户个人信息表';
+
+-- 用户订单表
+CREATE TABLE user_orders (
+    prepaid_order_id VARCHAR(50) PRIMARY KEY COMMENT '先付方式的订单号',
+    user_unique_id VARCHAR(60) NOT NULL COMMENT '用户唯一id',
+    api_key_encrypted VARCHAR(252) NOT NULL COMMENT 'apikey令牌加密后版本',
+    key_level INT NOT NULL COMMENT 'api令牌级别',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '订单创建时间',
+    user_payment_account VARCHAR(60) COMMENT '用户支付账号',
+    coupon_discount DECIMAL(10, 2) COMMENT '优惠券折扣',
+    pay_price DECIMAL(18, 2) COMMENT '支付金额',
+    INDEX idx_user_id (user_unique_id),
+    INDEX idx_api_key (api_key_encrypted)
+) ENGINE=InnoDB COMMENT='用户订单表';
+
+-- 加密版 api 密钥存储表
+CREATE TABLE api_keys (
+    api_num VARCHAR(60) PRIMARY KEY COMMENT '主键',
+    user_unique_id VARCHAR(70) NOT NULL COMMENT '用户唯一id',
+    api_key_encrypted VARCHAR(252) UNIQUE NOT NULL COMMENT 'apikey令牌加密后版本（唯一）',
+    key_level INT NOT NULL COMMENT 'api令牌级别',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '令牌创建时间',
+    expires_at DATETIME COMMENT '令牌到期时间',
+    last_used_at DATETIME COMMENT '最后一次调用时间',
+    parent_token_encrypted VARCHAR(512) COMMENT '上一级父令牌（加密）',
+    status ENUM('usable', 'exhausted', 'expired', 'revoked') NOT NULL DEFAULT 'usable' COMMENT '令牌状态（可用、用完、过期、撤销）',
+    reward_quota INT COMMENT '奖励免费调用次数',
+    reward_expires_at DATETIME COMMENT '奖励到期时间',
+    invite_code_encrypted VARCHAR(200) COMMENT '邀请码（加密）',
+    INDEX idx_user_id (user_unique_id),
+    INDEX idx_api_key (api_key_encrypted),
+    INDEX idx_status (status),
+    INDEX idx_expires_at (expires_at)
+) ENGINE=InnoDB COMMENT='加密版 api 密钥存储表';
+
+-- 用户API活跃度表
+CREATE TABLE user_api_activity (
+    call_id VARCHAR(100) PRIMARY KEY COMMENT '主键',
+    user_unique_id VARCHAR(100) NOT NULL COMMENT '用户唯一id',
+    last_api_call_time DATETIME COMMENT '最后一次API调用时间',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL COMMENT '创建时间',
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP NOT NULL COMMENT '最后更新时间',
+    plug VARCHAR(20) COMMENT '插件名称',
+    model VARCHAR(20) COMMENT '模型名称',
+    pay_price DECIMAL(10, 2) COMMENT '支付金额',
+    cost DECIMAL(10, 2) COMMENT '调用成本',
+    record_type ENUM('API_Call', 'Recharge', 'Tuzi_Charged') NOT NULL COMMENT '记录类型（API Call=API调用, Recharge=用户充值）',
+    platform VARCHAR(10) COMMENT '调用平台（tuzi/kie）',
+    task_id VARCHAR(100) COMMENT '任务id',
+    status ENUM('success', 'failed') NOT NULL DEFAULT 'success' COMMENT '调用状态（成功、失败）',
+    INDEX idx_user_id (user_unique_id),
+    INDEX idx_created_at (created_at),
+    INDEX idx_record_type (record_type),
+    INDEX idx_status (status)
+) ENGINE=InnoDB COMMENT='用户API活跃度（每次成功调用一条记录）';
+
+-- 卡密信息管理表
+CREATE TABLE card_info (
+    card_number VARCHAR(50) PRIMARY KEY NOT NULL COMMENT '卡号',
+    card_password VARCHAR(100) NOT NULL COMMENT '卡密',
+    category VARCHAR(30) NOT NULL COMMENT '分类',
+    product_name VARCHAR(100) NOT NULL COMMENT '商品名称',
+    status ENUM('unsold', 'sold') NOT NULL DEFAULT 'unsold' COMMENT '状态（unsold=未售出, sold=已售出）',
+    is_priority TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否优先售出',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    sold_at DATETIME COMMENT '售出时间',
+    sold_to VARCHAR(100) COMMENT '售出对象',
+    points INT NOT NULL DEFAULT 0 COMMENT '积分',
+    INDEX idx_status (status),
+    INDEX idx_is_priority (is_priority),
+    INDEX idx_category (category),
+    INDEX idx_created_at (created_at)
+) ENGINE=InnoDB COMMENT='卡密信息管理表';
+
+-- 用户API调用记录表
+CREATE TABLE user_api_use_station (
+    call_id VARCHAR(100) PRIMARY KEY COMMENT '调用单号',
+    user_unique_id VARCHAR(100) NOT NULL COMMENT '用户唯一id',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL COMMENT '创建时间',
+    plug VARCHAR(20) COMMENT '调用的插件名',
+    model VARCHAR(25) COMMENT '调用的插件模型名称',
+    platform VARCHAR(30) COMMENT '调用平台',
+    task_id VARCHAR(255) COMMENT '生成的任务id',
+    status VARCHAR(255) COMMENT '本次调用状态',
+    first_data TEXT COMMENT '调用模型返回内容',
+    second_data TEXT COMMENT '查询结果返回内容',
+    INDEX idx_user_id (user_unique_id),
+    INDEX idx_created_at (created_at),
+    INDEX idx_platform (platform)
+) ENGINE=InnoDB COMMENT='用户API调用记录表';
+
+-- 邀请奖励记录表
+CREATE TABLE invite_rewards (
+    id INT PRIMARY KEY AUTO_INCREMENT COMMENT '主键',
+    reward_number VARCHAR(100) UNIQUE NOT NULL COMMENT '奖励单号（唯一）',
+    reward_user_id VARCHAR(100) NOT NULL COMMENT '获得奖励的用户唯一id',
+    reward_api_key_encrypted VARCHAR(512) NOT NULL COMMENT '获得奖励的API Key（加密）',
+    reward_quota INT NOT NULL COMMENT '奖励的调用次数',
+    reward_created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL COMMENT '奖励创建时间',
+    reward_expires_at DATETIME NOT NULL COMMENT '奖励到期时间',
+    invited_user_id VARCHAR(100) NOT NULL COMMENT '被邀请的用户唯一id',
+    invited_api_key_encrypted VARCHAR(512) NOT NULL COMMENT '被邀请用户生成的API Key（加密）',
+    status ENUM('active', 'expired', 'exhausted') NOT NULL DEFAULT 'active' COMMENT '奖励状态（active=有效, expired=过期, exhausted=用完）',
+    invite_code_encrypted TEXT COMMENT '邀请码（加密）。可存储JSON数组，支持多枚邀请码',
+    reward_reason VARCHAR(20) COMMENT '奖励原因',
+    INDEX idx_reward_number (reward_number),
+    INDEX idx_reward_user_id (reward_user_id),
+    INDEX idx_reward_api_key (reward_api_key_encrypted),
+    INDEX idx_invited_user_id (invited_user_id),
+    INDEX idx_invited_api_key (invited_api_key_encrypted),
+    INDEX idx_status (status),
+    INDEX idx_reward_expires_at (reward_expires_at)
+) ENGINE=InnoDB COMMENT='邀请奖励记录表';
+
+-- 统一的插件调用记录表
+CREATE TABLE unified_call_records (
+    call_id VARCHAR(100) PRIMARY KEY COMMENT '调用id号',
+    user_unique_id VARCHAR(100) NOT NULL COMMENT '使用者唯一id',
+    api_key_encrypted VARCHAR(512) NOT NULL COMMENT 'apikey加密后版本',
+    plug_name VARCHAR(50) NOT NULL COMMENT '插件名称',
+    model_name VARCHAR(50) COMMENT '模型名称',
+    call_status ENUM('success', 'failed', 'processing') NOT NULL DEFAULT 'processing' COMMENT '调用状态（success=成功, failed=失败, processing=处理中）',
+    call_result TEXT COMMENT '本次调用情况',
+    fail_reason VARCHAR(300) COMMENT '失败原因',
+    call_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL COMMENT '调用时间',
+    order_time DATETIME COMMENT '订单创建时间',
+    picture VARCHAR(500) COMMENT '图像URL路径',
+    question TEXT COMMENT '问题文本内容',
+    result TEXT COMMENT '调用结果',
+    task_id VARCHAR(100) COMMENT '生成的任务ID',
+    pay_price DECIMAL(10, 2) COMMENT '支付金额',
+    cost_price DECIMAL(10, 2) COMMENT '成本价格',
+    INDEX idx_call_id (call_id),
+    INDEX idx_user_id (user_unique_id),
+    INDEX idx_api_key (api_key_encrypted),
+    INDEX idx_plug_name (plug_name),
+    INDEX idx_call_status (call_status),
+    INDEX idx_call_time (call_time),
+    INDEX idx_task_id (task_id)
+) ENGINE=InnoDB COMMENT='统一的插件调用记录表，替代各个独立的插件订阅表';
+
+ALTER TABLE user_orders ADD CONSTRAINT fk_order_user FOREIGN KEY (user_unique_id) REFERENCES users(user_unique_id) ON DELETE CASCADE;
+ALTER TABLE api_keys ADD CONSTRAINT fk_api_keys_user FOREIGN KEY (user_unique_id) REFERENCES users(user_unique_id) ON DELETE CASCADE;
+ALTER TABLE user_api_activity ADD CONSTRAINT fk_user_activity_user FOREIGN KEY (user_unique_id) REFERENCES users(user_unique_id) ON DELETE CASCADE;
+ALTER TABLE user_api_use_station ADD CONSTRAINT fk_use_station_user FOREIGN KEY (user_unique_id) REFERENCES users(user_unique_id) ON DELETE CASCADE;
+ALTER TABLE invite_rewards ADD CONSTRAINT fk_reward_user FOREIGN KEY (reward_user_id) REFERENCES users(user_unique_id) ON DELETE CASCADE;
+ALTER TABLE invite_rewards ADD CONSTRAINT fk_invited_user FOREIGN KEY (invited_user_id) REFERENCES users(user_unique_id) ON DELETE CASCADE;
+ALTER TABLE unified_call_records ADD CONSTRAINT fk_unified_user FOREIGN KEY (user_unique_id) REFERENCES users(user_unique_id) ON DELETE CASCADE;
